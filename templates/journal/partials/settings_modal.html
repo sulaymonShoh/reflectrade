@@ -1,0 +1,197 @@
+<div class="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+     x-data="{ currentTab: '{{ active_tab|default:'capital' }}' }"
+     @keydown.escape.window="document.getElementById('modal-container').innerHTML = ''">
+    
+    <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700/80 rounded-3xl shadow-2xl overflow-hidden my-6 transform transition-all"
+         @click.away="document.getElementById('modal-container').innerHTML = ''">
+        
+        <!-- Header -->
+        <div class="flex items-center justify-between px-7 py-5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-950/70">
+            <div class="flex items-center gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-300">
+                    <i data-lucide="sliders" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-zinc-900 dark:text-white tracking-tight">Account & Security Settings</h3>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400">Manage capital, linked email, and credentials</p>
+                </div>
+            </div>
+            <button type="button" 
+                    onclick="document.getElementById('modal-container').innerHTML = ''" 
+                    class="text-zinc-400 hover:text-zinc-700 dark:hover:text-white p-2 rounded-xl hover:bg-zinc-200 dark:hover:bg-zinc-800 transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Settings Tabs Navigation -->
+        <div class="flex border-b border-zinc-200 dark:border-zinc-800 bg-zinc-100/60 dark:bg-zinc-950/40 px-7 pt-3 gap-2 overflow-x-auto text-xs font-semibold">
+            <button type="button" 
+                    @click="currentTab = 'capital'"
+                    :class="currentTab === 'capital' ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400 bg-white dark:bg-zinc-900 border-b-2' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300 border-transparent border-b-2'"
+                    class="px-4 py-2.5 rounded-t-xl transition flex items-center gap-2">
+                <i data-lucide="wallet" class="w-4 h-4"></i>
+                <span>Capital & Currency</span>
+            </button>
+
+            <button type="button" 
+                    @click="currentTab = 'profile'"
+                    :class="currentTab === 'profile' ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400 bg-white dark:bg-zinc-900 border-b-2' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300 border-transparent border-b-2'"
+                    class="px-4 py-2.5 rounded-t-xl transition flex items-center gap-2">
+                <i data-lucide="mail" class="w-4 h-4"></i>
+                <span>Backup Email</span>
+            </button>
+
+            <button type="button" 
+                    @click="currentTab = 'security'"
+                    :class="currentTab === 'security' ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400 bg-white dark:bg-zinc-900 border-b-2' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300 border-transparent border-b-2'"
+                    class="px-4 py-2.5 rounded-t-xl transition flex items-center gap-2">
+                <i data-lucide="lock" class="w-4 h-4"></i>
+                <span>Change Password</span>
+            </button>
+        </div>
+
+        <div class="p-7 space-y-6 max-h-[75vh] overflow-y-auto">
+            
+            <!-- TAB 1: CAPITAL & CURRENCY -->
+            <div x-show="currentTab === 'capital'" class="space-y-5">
+                <form hx-post="{% url 'journal:account_settings' %}"
+                      hx-target="#modal-container"
+                      hx-swap="innerHTML"
+                      class="space-y-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_capital">
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
+                            Starting Account Capital
+                        </label>
+                        {{ settings_form.initial_balance }}
+                        <span class="text-xs text-zinc-500 dark:text-zinc-400 mt-1.5 block">
+                            Used as the baseline for calculation of % capital risked and equity curve progression.
+                        </span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
+                            Currency Symbol
+                        </label>
+                        {{ settings_form.currency_symbol }}
+                    </div>
+
+                    <div class="pt-3 border-t border-zinc-200 dark:border-zinc-800 flex justify-end">
+                        <button type="submit" 
+                                class="px-6 py-2.5 text-xs sm:text-sm font-bold rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-md transition">
+                            Save Capital Settings
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Demo Data Seeder Action -->
+                <div class="pt-4 border-t border-zinc-200 dark:border-zinc-800/80">
+                    <div class="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-2">Sample / Demo Trades</div>
+                    <a href="{% url 'journal:seed_demo' %}"
+                       class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-750 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-700/80 transition"
+                       onclick="return confirm('This will reload realistic demo trades for your account. Proceed?');">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span>Reload Sample Demo Trades</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- TAB 2: BACKUP EMAIL LINKING -->
+            <div x-show="currentTab === 'profile'" class="space-y-5" x-cloak>
+                <form hx-post="{% url 'journal:account_settings' %}"
+                      hx-target="#modal-container"
+                      hx-swap="innerHTML"
+                      class="space-y-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_profile">
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
+                            Linked Backup Email Address
+                        </label>
+                        {{ profile_form.email }}
+                        <span class="text-xs text-zinc-500 dark:text-zinc-400 mt-1.5 block">
+                            If you ever forget your password, recovery instructions will be sent to this email address.
+                        </span>
+                    </div>
+
+                    <div class="pt-3 border-t border-zinc-200 dark:border-zinc-800 flex justify-end">
+                        <button type="submit" 
+                                class="px-6 py-2.5 text-xs sm:text-sm font-bold rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-md transition">
+                            Save Backup Email
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- TAB 3: PASSWORD CHANGE -->
+            <div x-show="currentTab === 'security'" class="space-y-5" x-cloak>
+                <form hx-post="{% url 'journal:account_settings' %}"
+                      hx-target="#modal-container"
+                      hx-swap="innerHTML"
+                      class="space-y-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_password">
+
+                    {% if password_form.errors %}
+                    <div class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs space-y-1">
+                        <div class="font-bold">Please correct the password errors:</div>
+                        <ul class="list-disc pl-4 space-y-0.5">
+                            {% for field, errors in password_form.errors.items %}
+                                {% for error in errors %}
+                                    <li>{{ error }}</li>
+                                {% endfor %}
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1">
+                            Current Password
+                        </label>
+                        {{ password_form.old_password }}
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1">
+                            New Password
+                        </label>
+                        {{ password_form.new_password1 }}
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1">
+                            Confirm New Password
+                        </label>
+                        {{ password_form.new_password2 }}
+                    </div>
+
+                    <div class="pt-3 border-t border-zinc-200 dark:border-zinc-800 flex justify-end">
+                        <button type="submit" 
+                                class="px-6 py-2.5 text-xs sm:text-sm font-bold rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-md transition">
+                            Update Password
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+        </div>
+
+        <!-- Footer -->
+        <div class="px-7 py-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-950/70 flex justify-end">
+            <button type="button" 
+                    onclick="document.getElementById('modal-container').innerHTML = ''" 
+                    class="px-5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-300 hover:bg-zinc-300 dark:hover:text-white transition">
+                Close
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    lucide.createIcons();
+</script>

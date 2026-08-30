@@ -1,0 +1,260 @@
+{% load humanize %}
+<div class="fixed inset-0 z-50 overflow-y-auto bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+     x-data="{ zoomScreenshot: false }"
+     @keydown.escape.window="document.getElementById('modal-container').innerHTML = ''">
+    
+    <div class="relative w-full max-w-4xl bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700/80 rounded-3xl shadow-2xl overflow-hidden my-6 transform transition-all"
+         @click.away="document.getElementById('modal-container').innerHTML = ''">
+        
+        <!-- Modal Header -->
+        <div class="flex items-center justify-between px-7 py-5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-950/70">
+            <div class="flex items-center gap-4">
+                <div class="font-mono text-2xl font-black text-zinc-900 dark:text-white tracking-wider">
+                    {{ trade.ticker }}
+                </div>
+                
+                <div>
+                    {% if trade.status == 'CLOSED' %}
+                        {% if trade.is_winner %}
+                            <span class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold font-mono bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                WIN (+{{ settings.currency_symbol }}{{ trade.pnl|floatformat:2|intcomma }})
+                            </span>
+                        {% elif trade.is_loser %}
+                            <span class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold font-mono bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                                LOSS ({{ settings.currency_symbol }}{{ trade.pnl|floatformat:2|intcomma }})
+                            </span>
+                        {% else %}
+                            <span class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold font-mono bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">
+                                BREAK-EVEN
+                            </span>
+                        {% endif %}
+                    {% elif trade.status == 'OPEN' %}
+                        <span class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold font-mono bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 animate-pulse">
+                            ACTIVE OPEN
+                        </span>
+                    {% else %}
+                        <span class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold font-mono bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-300 dark:border-zinc-700">
+                            CANCELLED / MISSED
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Close X Button Only -->
+            <button type="button" 
+                    onclick="document.getElementById('modal-container').innerHTML = ''" 
+                    class="text-zinc-400 hover:text-zinc-700 dark:hover:text-white p-2 rounded-xl hover:bg-zinc-200 dark:hover:bg-zinc-800 transition"
+                    title="Close">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Modal Body -->
+        <div class="p-7 space-y-6 max-h-[82vh] overflow-y-auto">
+
+            <!-- KPI Metric Bar -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950/80 border border-zinc-200 dark:border-zinc-800">
+                    <div class="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold">Position Size</div>
+                    <div class="text-base sm:text-lg font-bold font-mono text-zinc-900 dark:text-white mt-1">
+                        {{ trade.quantity|floatformat:1 }} <span class="text-xs text-zinc-400 font-normal">({{ settings.currency_symbol }}{{ trade.position_size_value|floatformat:0|intcomma }})</span>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950/80 border border-zinc-200 dark:border-zinc-800">
+                    <div class="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold">Risk Amount</div>
+                    <div class="text-base sm:text-lg font-bold font-mono text-rose-600 dark:text-rose-400 mt-1">
+                        {{ settings.currency_symbol }}{{ trade.risk_amount|floatformat:2 }} 
+                        <span class="text-xs text-amber-600 dark:text-amber-400 font-semibold">({{ trade.risk_percent|floatformat:1 }}%)</span>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950/80 border border-zinc-200 dark:border-zinc-800">
+                    <div class="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold">Planned R:R</div>
+                    <div class="text-base sm:text-lg font-bold font-mono text-cyan-600 dark:text-cyan-400 mt-1">
+                        {{ trade.planned_rr|floatformat:2 }}R
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950/80 border border-zinc-200 dark:border-zinc-800">
+                    <div class="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold">Realized Return</div>
+                    <div class="text-base sm:text-lg font-bold font-mono mt-1 {% if trade.is_winner %}text-emerald-600 dark:text-emerald-400{% elif trade.is_loser %}text-rose-600 dark:text-rose-400{% else %}text-zinc-700 dark:text-zinc-300{% endif %}">
+                        {% if trade.is_closed %}
+                            {{ trade.realized_rr|floatformat:2 }}R ({{ trade.pnl_percent|floatformat:1 }}%)
+                        {% else %}
+                            <span class="text-zinc-400">Active</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Price Execution Levels -->
+            <div class="p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800/80">
+                <div class="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-3.5">Price Execution Summary</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 font-mono text-sm">
+                    <div>
+                        <span class="text-zinc-500 block text-xs">Entry Price</span>
+                        <strong class="text-zinc-900 dark:text-white text-base">{{ settings.currency_symbol }}{{ trade.entry_price|floatformat:2 }}</strong>
+                    </div>
+                    <div>
+                        <span class="text-rose-600 dark:text-rose-400 block text-xs">Stop Loss</span>
+                        <strong class="text-rose-600 dark:text-rose-400 text-base">{{ settings.currency_symbol }}{{ trade.stop_loss|floatformat:2 }}</strong>
+                    </div>
+                    <div>
+                        <span class="text-emerald-600 dark:text-emerald-400 block text-xs">Take Profit (TP)</span>
+                        <strong class="text-emerald-600 dark:text-emerald-400 text-base">{{ settings.currency_symbol }}{{ trade.target_price|floatformat:2 }}</strong>
+                    </div>
+                    <div>
+                        <span class="text-zinc-600 dark:text-zinc-400 block text-xs">Exit Price</span>
+                        <strong class="text-zinc-900 dark:text-zinc-200 text-base">
+                            {% if trade.exit_price %}{{ settings.currency_symbol }}{{ trade.exit_price|floatformat:2 }}{% else %}—{% endif %}
+                        </strong>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-zinc-200 dark:border-zinc-800/60 flex items-center justify-between text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
+                    <span>Entry: <strong class="text-zinc-800 dark:text-zinc-300 font-semibold">{{ trade.entry_date|date:"F d, Y • H:i" }}</strong></span>
+                    {% if trade.exit_date %}
+                    <span>Exit: <strong class="text-zinc-800 dark:text-zinc-300 font-semibold">{{ trade.exit_date|date:"F d, Y • H:i" }}</strong></span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Context & Triggers -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                
+                <!-- Setup & Triggers -->
+                <div class="p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800/80 space-y-3.5 text-sm">
+                    <div class="font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider text-xs">Setup & Triggers</div>
+                    
+                    <div>
+                        <span class="text-zinc-500 block text-xs">Setup Pattern:</span>
+                        <div class="font-semibold text-zinc-900 dark:text-zinc-200 mt-0.5">
+                            {{ trade.setup|default:"Not specified" }}
+                        </div>
+                    </div>
+
+                    {% if trade.entry_trigger %}
+                    <div>
+                        <span class="text-zinc-500 block text-xs">Entry Trigger:</span>
+                        <div class="text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5 flex items-center gap-1.5">
+                            <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                            {{ trade.entry_trigger }}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% if trade.exit_trigger %}
+                    <div>
+                        <span class="text-zinc-500 block text-xs">Exit Trigger:</span>
+                        <div class="text-rose-600 dark:text-rose-400 font-semibold mt-0.5 flex items-center gap-1.5">
+                            <i data-lucide="arrow-down-right" class="w-4 h-4"></i>
+                            {{ trade.exit_trigger }}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Psychology & Review -->
+                <div class="p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800/80 space-y-3.5 text-sm">
+                    <div class="font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider text-xs">Psychological Review</div>
+                    
+                    <div>
+                        <span class="text-zinc-500 block text-xs">Dominant Emotion:</span>
+                        <div class="font-semibold text-zinc-900 dark:text-zinc-200 mt-0.5">
+                            {{ trade.get_emotion_display|default:"Neutral / Calm" }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="text-zinc-500 block text-xs">Execution Rating:</span>
+                        <div class="flex items-center gap-2 mt-0.5">
+                            <div class="text-amber-400 text-lg tracking-tighter">
+                                {% for i in "12345" %}
+                                    {% if forloop.counter <= trade.execution_rating %}★{% else %}<span class="text-zinc-300 dark:text-zinc-700">★</span>{% endif %}
+                                {% endfor %}
+                            </div>
+                            <span class="text-zinc-500 dark:text-zinc-400 font-mono text-xs font-semibold">({{ trade.execution_rating }} / 5)</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Notes Section -->
+            {% if trade.notes %}
+            <div class="p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800/80 space-y-2">
+                <div class="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Trade Thesis & Post-Market Notes</div>
+                <p class="text-sm text-zinc-800 dark:text-zinc-200 whitespace-pre-line leading-relaxed">{{ trade.notes }}</p>
+            </div>
+            {% endif %}
+
+            <!-- Screenshot Lightbox -->
+            {% if trade.screenshot %}
+            <div class="p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800/80 space-y-3.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Chart Screenshot</span>
+                    <a href="{{ trade.screenshot.url }}" target="_blank" class="text-xs text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 font-semibold">
+                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Full Resolution
+                    </a>
+                </div>
+                <div class="relative rounded-xl overflow-hidden border border-zinc-300 dark:border-zinc-800 group cursor-pointer"
+                     @click="zoomScreenshot = !zoomScreenshot">
+                    <img src="{{ trade.screenshot.url }}" alt="{{ trade.ticker }} chart screenshot" class="w-full object-contain max-h-96 rounded-xl">
+                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                        <span class="px-4 py-2 rounded-xl bg-white/95 dark:bg-zinc-900/90 text-zinc-900 dark:text-white text-xs sm:text-sm font-semibold border border-zinc-300 dark:border-zinc-700 shadow-xl flex items-center gap-2">
+                            <i data-lucide="maximize-2" class="w-4 h-4"></i> Click to Expand Fullscreen
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fullscreen Lightbox Zoom Modal -->
+            <div x-show="zoomScreenshot" 
+                 x-cloak
+                 class="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4"
+                 @click="zoomScreenshot = false">
+                <img src="{{ trade.screenshot.url }}" class="max-w-full max-h-full object-contain rounded-2xl shadow-2xl border border-zinc-800">
+                <button class="absolute top-6 right-6 text-white bg-zinc-900/80 p-3 rounded-full hover:bg-zinc-800">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            {% endif %}
+
+        </div>
+
+        <!-- Modal Footer: Clear Edit, Delete, and Close Actions -->
+        <div class="px-7 py-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-950/70 flex items-center justify-between gap-3">
+            <!-- Delete Button on the Left -->
+            <button hx-delete="{% url 'journal:trade_delete' trade.pk %}"
+                    hx-confirm="Are you sure you want to permanently delete trade {{ trade.ticker }}?"
+                    hx-target="#modal-container"
+                    hx-swap="innerHTML"
+                    class="flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-900/50 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                <span>Delete Trade</span>
+            </button>
+
+            <!-- Edit & Close on the Right -->
+            <div class="flex items-center gap-3">
+                <button hx-get="{% url 'journal:trade_edit' trade.pk %}"
+                        hx-target="#modal-container"
+                        hx-swap="innerHTML"
+                        class="flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-bold rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-md shadow-emerald-500/20 active:scale-95 transition font-sans">
+                    <i data-lucide="edit-2" class="w-4 h-4"></i>
+                    <span>Edit Trade</span>
+                </button>
+
+                <button type="button" 
+                        onclick="document.getElementById('modal-container').innerHTML = ''" 
+                        class="px-5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-300 hover:bg-zinc-300 dark:hover:text-white transition">
+                    Close
+                </button>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    lucide.createIcons();
+</script>

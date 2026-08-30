@@ -1,0 +1,373 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div x-data="{ 
+        statsOpen: (localStorage.getItem('reflectrade_stats_open') || localStorage.getItem('journalade_stats_open')) !== 'false',
+        toggleStats() {
+            this.statsOpen = !this.statsOpen;
+            localStorage.setItem('reflectrade_stats_open', this.statsOpen);
+        }
+     }"
+     class="flex flex-col min-h-screen">
+
+    <!-- Sticky Top Navbar -->
+    {% include 'journal/partials/navbar.html' %}
+
+    <!-- Collapsible Stats & Minimalist Chart Section (directly below navbar) -->
+    <div x-show="statsOpen" 
+         x-collapse.duration.350ms
+         class="bg-zinc-50/95 dark:bg-zinc-950/95 border-b border-zinc-200 dark:border-zinc-800/80 shadow-2xl relative overflow-hidden transition-colors duration-200">
+        
+        <div class="w-full max-w-[92vw] mx-auto px-2 sm:px-4 py-6">
+            <!-- Dynamic HTMX Container for Stats Banner -->
+            <div id="stats-banner-container"
+                 hx-get="{% url 'journal:stats_partial' %}"
+                 hx-trigger="statsUpdated from:body"
+                 hx-swap="innerHTML">
+                {% include 'journal/partials/stats_banner.html' %}
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Main Content Container: Trade Journal (85-92% Screen Width) -->
+    <main class="flex-1 w-full max-w-[92vw] mx-auto px-2 sm:px-4 py-7 space-y-5">
+        
+        <!-- Journal Header & Filters Toolbar -->
+        <div class="p-5 rounded-3xl bg-white dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-800/90 shadow-lg space-y-4 transition-colors duration-200">
+            
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <h2 class="text-lg font-bold text-zinc-900 dark:text-white tracking-tight flex items-center gap-2.5">
+                        <i data-lucide="book-open" class="w-5 h-5 text-emerald-500"></i>
+                        Trade Journal & Execution Logs
+                    </h2>
+                    <span class="text-xs sm:text-sm px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-mono font-bold">
+                        {{ trades.count }} entries
+                    </span>
+                </div>
+
+                <!-- Quick Action CTA & Mode Badge -->
+                <div class="flex items-center gap-3">
+                    <span class="text-xs text-zinc-500 font-mono hidden sm:inline" x-text="'Viewing in ' + (viewMode === 'normal' ? 'Normal (Fast) Mode' : 'Advanced Analysis Mode')"></span>
+                    
+                    <button hx-get="{% url 'journal:trade_create' %}"
+                            hx-target="#modal-container"
+                            hx-swap="innerHTML"
+                            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs sm:text-sm shadow-md shadow-emerald-500/20 active:scale-95 transition font-sans">
+                        <i data-lucide="plus" class="w-4 h-4 stroke-[3]"></i>
+                        <span>Log New Trade</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filter Controls Form -->
+            <form id="filter-form" 
+                  hx-get="{% url 'journal:trade_list_partial' %}"
+                  hx-target="#trade-table-container"
+                  hx-trigger="change, keyup delay:300ms from:#search-input, submit"
+                  hx-swap="innerHTML"
+                  class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 pt-3 border-t border-zinc-200 dark:border-zinc-800/80 text-xs sm:text-sm">
+                
+                <!-- Search Query -->
+                <div class="col-span-2 sm:col-span-2 md:col-span-2 relative">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-zinc-400">
+                        <i data-lucide="search" class="w-4 h-4"></i>
+                    </div>
+                    <input type="text" 
+                           id="search-input"
+                           name="q" 
+                           placeholder="Search ticker, setup, trigger, notes..."
+                           class="w-full pl-9 pr-3.5 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700/80 rounded-xl text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs sm:text-sm transition shadow-sm">
+                </div>
+
+                <!-- Status Filter -->
+                <div>
+                    <select name="status" class="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700/80 rounded-xl text-zinc-800 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs sm:text-sm transition shadow-sm font-medium">
+                        <option value="ALL">Status: All</option>
+                        <option value="CLOSED">Closed Only</option>
+                        <option value="OPEN">Open (Active)</option>
+                        <option value="CANCELLED">Cancelled / Missed</option>
+                    </select>
+                </div>
+
+                <!-- Outcome Filter -->
+                <div>
+                    <select name="outcome" class="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700/80 rounded-xl text-zinc-800 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs sm:text-sm transition shadow-sm font-medium">
+                        <option value="ALL">Outcome: All</option>
+                        <option value="WIN">Wins Only (▲)</option>
+                        <option value="LOSS">Losses Only (▼)</option>
+                        <option value="BE">Break-even</option>
+                    </select>
+                </div>
+
+                <!-- Setup Filter -->
+                <div>
+                    <select name="setup" class="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700/80 rounded-xl text-zinc-800 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs sm:text-sm transition shadow-sm font-medium">
+                        <option value="">Setup: All</option>
+                        {% for setup in setups %}
+                            <option value="{{ setup }}">{{ setup }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Sort Filter -->
+                <div>
+                    <select name="sort" class="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700/80 rounded-xl text-zinc-800 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs sm:text-sm transition shadow-sm font-medium">
+                        <option value="date_desc">Newest First</option>
+                        <option value="date_asc">Oldest First</option>
+                        <option value="pnl_desc">Highest P&L</option>
+                        <option value="pnl_asc">Lowest P&L</option>
+                        <option value="risk_desc">Highest Risk ($)</option>
+                        <option value="rating_desc">Highest Rating (★)</option>
+                    </select>
+                </div>
+
+            </form>
+
+        </div>
+
+        <!-- Trade Table Container (HTMX Target) -->
+        <div id="trade-table-container"
+             hx-get="{% url 'journal:trade_list_partial' %}"
+             hx-trigger="tradeListChanged from:body"
+             hx-swap="innerHTML">
+            {% include 'journal/partials/trade_table.html' %}
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto border-t border-zinc-200 dark:border-zinc-900 bg-white/80 dark:bg-zinc-950 py-5 text-center text-xs sm:text-sm text-zinc-500 dark:text-zinc-500 font-mono transition-colors duration-200">
+        Reflectrade &bull; Minimalist Trading Journal &bull; Built with Django, HTMX & Tailwind CSS
+    </footer>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.chartDataset = {{ chart_data_json|safe }};
+    let equityChartInstance = null;
+
+    function equityChartComponent() {
+        return {
+            chartMode: 'equity',
+
+            init() {
+                this.$nextTick(() => {
+                    this.renderChart();
+                });
+
+                window.addEventListener('update-equity-chart', () => {
+                    this.refreshChartData();
+                });
+
+                document.body.addEventListener('statsUpdated', () => {
+                    this.refreshChartData();
+                });
+
+                // Listen for theme toggle to re-render chart with adaptive colors
+                window.addEventListener('theme-changed', () => {
+                    this.renderChart();
+                });
+            },
+
+            setChartMode(mode) {
+                this.chartMode = mode;
+                this.renderChart();
+            },
+
+            async refreshChartData() {
+                try {
+                    const res = await fetch("{% url 'journal:chart_data_api' %}");
+                    if (res.ok) {
+                        window.chartDataset = await res.json();
+                        this.renderChart();
+                    }
+                } catch (e) {
+                    console.error("Error refreshing chart data:", e);
+                }
+            },
+
+            renderChart() {
+                const canvas = document.getElementById('equityProgressCanvas');
+                if (!canvas) return;
+
+                const ctx = canvas.getContext('2d');
+                if (equityChartInstance) {
+                    equityChartInstance.destroy();
+                }
+
+                const data = window.chartDataset;
+                if (!data || !data.labels) return;
+
+                const isDark = document.documentElement.classList.contains('dark');
+                const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.06)';
+                const tickColor = isDark ? '#a1a1aa' : '#52525b';
+                const tooltipBg = isDark ? '#18181b' : '#ffffff';
+                const tooltipBorder = isDark ? '#27272a' : '#e4e4e7';
+                const tooltipTitleColor = isDark ? '#e4e4e7' : '#18181b';
+                const tooltipBodyColor = isDark ? '#a1a1aa' : '#52525b';
+
+                if (this.chartMode === 'equity') {
+                    // Minimalist Glowing Line Chart
+                    const gradient = ctx.createLinearGradient(0, 0, 0, 280);
+                    if (isDark) {
+                        gradient.addColorStop(0, 'rgba(16, 185, 129, 0.35)');
+                        gradient.addColorStop(0.7, 'rgba(16, 185, 129, 0.05)');
+                        gradient.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+                    } else {
+                        gradient.addColorStop(0, 'rgba(16, 185, 129, 0.25)');
+                        gradient.addColorStop(0.7, 'rgba(16, 185, 129, 0.08)');
+                        gradient.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+                    }
+
+                    equityChartInstance = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: data.labels,
+                            datasets: [{
+                                label: 'Account Balance',
+                                data: data.balances,
+                                borderColor: '#10b981',
+                                borderWidth: 3,
+                                backgroundColor: gradient,
+                                fill: true,
+                                tension: 0.35,
+                                pointBackgroundColor: '#10b981',
+                                pointBorderColor: isDark ? '#09090b' : '#ffffff',
+                                pointBorderWidth: 2,
+                                pointRadius: 4.5,
+                                pointHoverRadius: 7,
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: {
+                                mode: 'index',
+                                intersect: false,
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    backgroundColor: tooltipBg,
+                                    titleColor: tooltipTitleColor,
+                                    bodyColor: tooltipBodyColor,
+                                    borderColor: tooltipBorder,
+                                    borderWidth: 1.5,
+                                    padding: 12,
+                                    cornerRadius: 12,
+                                    displayColors: false,
+                                    titleFont: { family: 'Inter', weight: 'bold', size: 13 },
+                                    bodyFont: { family: 'JetBrains Mono', size: 12 },
+                                    callbacks: {
+                                        title: function(context) {
+                                            const idx = context[0].dataIndex;
+                                            const meta = data.trade_meta[idx];
+                                            return meta ? `${meta.ticker} • ${meta.date}` : context[0].label;
+                                        },
+                                        label: function(context) {
+                                            const idx = context.dataIndex;
+                                            const meta = data.trade_meta[idx];
+                                            const symbol = data.currency_symbol || '$';
+                                            const balanceStr = `Balance: ${symbol}${context.parsed.y.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+                                            if (idx === 0) return balanceStr;
+                                            
+                                            const pnlSign = meta.pnl >= 0 ? '+' : '';
+                                            const pnlStr = `P&L: ${pnlSign}${symbol}${meta.pnl.toFixed(2)} (${pnlSign}${meta.pnl_percent}%) [${meta.r_mult}R]`;
+                                            const setupStr = meta.setup ? `Setup: ${meta.setup}` : '';
+                                            return [balanceStr, pnlStr, setupStr].filter(Boolean);
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    grid: { color: gridColor },
+                                    ticks: {
+                                        color: tickColor,
+                                        font: { family: 'JetBrains Mono', size: 11, weight: '500' },
+                                        maxRotation: 0,
+                                    }
+                                },
+                                y: {
+                                    grid: { color: gridColor },
+                                    ticks: {
+                                        color: tickColor,
+                                        font: { family: 'JetBrains Mono', size: 11, weight: '500' },
+                                        callback: function(val) {
+                                            return (data.currency_symbol || '$') + val.toLocaleString();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+
+                } else {
+                    // P&L per Trade Bar Chart
+                    const barColors = data.pnl_history.map(pnl => pnl >= 0 ? '#10b981' : '#f43f5e');
+
+                    equityChartInstance = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: data.labels.slice(1),
+                            datasets: [{
+                                label: 'Trade P&L',
+                                data: data.pnl_history.slice(1),
+                                backgroundColor: barColors.slice(1),
+                                borderRadius: 6,
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    backgroundColor: tooltipBg,
+                                    titleColor: tooltipTitleColor,
+                                    bodyColor: tooltipBodyColor,
+                                    borderColor: tooltipBorder,
+                                    borderWidth: 1.5,
+                                    padding: 12,
+                                    cornerRadius: 12,
+                                    callbacks: {
+                                        label: function(context) {
+                                            const symbol = data.currency_symbol || '$';
+                                            const val = context.parsed.y;
+                                            return `P&L: ${val >= 0 ? '+' : ''}${symbol}${val.toFixed(2)}`;
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    grid: { display: false },
+                                    ticks: {
+                                        color: tickColor,
+                                        font: { family: 'JetBrains Mono', size: 11 }
+                                    }
+                                },
+                                y: {
+                                    grid: { color: gridColor },
+                                    ticks: {
+                                        color: tickColor,
+                                        font: { family: 'JetBrains Mono', size: 11 },
+                                        callback: function(val) {
+                                            return (data.currency_symbol || '$') + val.toLocaleString();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+        };
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+
+{% block title %}Sign In — Reflectrade Trader{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 bg-zinc-100 dark:bg-zinc-950 transition-colors duration-200"
+     x-data="{ showPassword: false }">
+    
+    <!-- Top Theme Toggle for Login Screen -->
+    <div class="fixed top-6 right-6 z-20">
+        <button @click="setTheme(theme === 'dark' ? 'light' : 'dark')"
+                class="p-2.5 text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md hover:bg-zinc-200 dark:hover:bg-zinc-800 rounded-xl border border-zinc-300 dark:border-zinc-800 shadow-lg transition"
+                title="Toggle Theme">
+            <i x-show="theme === 'dark'" data-lucide="sun" class="w-5 h-5 text-amber-400"></i>
+            <i x-show="theme === 'light'" data-lucide="moon" class="w-5 h-5 text-zinc-700" x-cloak></i>
+        </button>
+    </div>
+
+    <!-- Main Card Container -->
+    <div class="w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800/90 rounded-3xl shadow-2xl overflow-hidden p-8 sm:p-10 space-y-7 transition-all">
+        
+        <!-- Header / Brand -->
+        <div class="text-center space-y-3">
+            <div class="inline-flex w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 items-center justify-center shadow-lg shadow-emerald-500/25 mb-1">
+                <i data-lucide="trending-up" class="w-8 h-8 text-zinc-950 stroke-[2.5]"></i>
+            </div>
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white font-sans">
+                    REFLECTRADE
+                </h1>
+                <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1 font-medium">
+                    Private Execution & Psychological Trading Journal
+                </p>
+            </div>
+        </div>
+
+        {% if form.errors %}
+        <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs sm:text-sm space-y-1">
+            <div class="font-bold flex items-center gap-2">
+                <i data-lucide="alert-circle" class="w-4 h-4"></i> Invalid username or password
+            </div>
+            <p class="text-xs text-rose-500/90">Please verify your credentials or use password recovery below.</p>
+        </div>
+        {% endif %}
+
+        <!-- Login Form -->
+        <form method="post" action="{% url 'login' %}" class="space-y-5">
+            {% csrf_token %}
+
+            {% if request.GET.next %}
+            <input type="hidden" name="next" value="{{ request.GET.next }}">
+            {% endif %}
+
+            <!-- Username / Handle -->
+            <div class="space-y-1.5">
+                <label for="id_username" class="block text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                    Username
+                </label>
+                <div class="relative">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400">
+                        <i data-lucide="user" class="w-4 h-4"></i>
+                    </div>
+                    <input type="text" 
+                           name="username" 
+                           id="id_username" 
+                           required 
+                           autofocus
+                           autocomplete="username"
+                           placeholder="Enter your username"
+                           class="w-full pl-10 pr-3.5 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700/90 rounded-2xl text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm sm:text-base transition shadow-sm font-medium">
+                </div>
+            </div>
+
+            <!-- Password -->
+            <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <label for="id_password" class="block text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                        Password
+                    </label>
+                    <a href="{% url 'password_reset' %}" class="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-semibold">
+                        Forgot Password?
+                    </a>
+                </div>
+                <div class="relative">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400">
+                        <i data-lucide="lock" class="w-4 h-4"></i>
+                    </div>
+                    <input :type="showPassword ? 'text' : 'password'" 
+                           name="password" 
+                           id="id_password" 
+                           required
+                           autocomplete="current-password"
+                           placeholder="••••••••"
+                           class="w-full pl-10 pr-10 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700/90 rounded-2xl text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm sm:text-base transition shadow-sm font-mono">
+                    <button type="button" 
+                            @click="showPassword = !showPassword"
+                            class="absolute inset-y-0 right-0 pr-3 flex items-center text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">
+                        <i x-show="!showPassword" data-lucide="eye" class="w-4 h-4"></i>
+                        <i x-show="showPassword" data-lucide="eye-off" class="w-4 h-4" x-cloak></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Submit CTA -->
+            <button type="submit" 
+                    class="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm sm:text-base shadow-lg shadow-emerald-500/25 active:scale-98 transition duration-150 flex items-center justify-center gap-2 font-sans tracking-wide">
+                <i data-lucide="log-in" class="w-4 h-4 stroke-[2.5]"></i>
+                <span>Sign In to Journal</span>
+            </button>
+        </form>
+
+        <!-- Access Notice -->
+        <div class="pt-4 border-t border-zinc-200 dark:border-zinc-800/80 text-center">
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 flex items-center justify-center gap-1.5">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500"></i>
+                Private instance. Accounts are managed by administrator.
+            </p>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

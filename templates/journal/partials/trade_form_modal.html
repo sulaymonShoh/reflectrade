@@ -1,0 +1,438 @@
+<div class="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+     id="trade-modal-backdrop"
+     x-data="tradeModal({
+         initialBalance: {{ settings.initial_balance|default:10000 }},
+         entryPrice: {{ form.entry_price.value|default:'0' }},
+         stopLoss: {{ form.stop_loss.value|default:'0' }},
+         targetPrice: {{ form.target_price.value|default:'0' }},
+         quantity: {{ form.quantity.value|default:'0' }},
+         exitPrice: {{ form.exit_price.value|default:'0' }},
+         commission: {{ form.commission.value|default:'0' }},
+         rating: {{ form.execution_rating.value|default:5 }},
+         status: '{{ form.status.value|default:'CLOSED' }}',
+         modalTab: (localStorage.getItem('reflectrade_view_mode') === 'advanced' || localStorage.getItem('journalade_view_mode') === 'advanced' || '{{ is_edit }}' === 'True') ? 'advanced' : 'fast'
+     })"
+     x-init="initCalculator()"
+     @keydown.escape.window="document.getElementById('modal-container').innerHTML = ''">
+    
+    <div class="relative w-full max-w-4xl bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700/80 rounded-3xl shadow-2xl overflow-hidden my-6 transform transition-all"
+         @click.outside="document.getElementById('modal-container').innerHTML = ''">
+        
+        <!-- Modal Header -->
+        <div class="flex items-center justify-between px-7 py-5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-950/70">
+            <div class="flex items-center gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold">
+                    <i data-lucide="pen-tool" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-zinc-900 dark:text-white tracking-tight">{{ title }}</h3>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400">Record price levels, exit details & automated risk calculations</p>
+                </div>
+            </div>
+
+            <!-- Tab Mode Switcher (Fast vs Advanced) inside Modal -->
+            <div class="flex items-center gap-2">
+                <div class="inline-flex p-1 bg-zinc-200/80 dark:bg-zinc-950 rounded-xl border border-zinc-300 dark:border-zinc-800 text-xs font-semibold">
+                    <button type="button" 
+                            @click="modalTab = 'fast'"
+                            :class="modalTab === 'fast' ? 'bg-white dark:bg-zinc-800 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'"
+                            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition duration-150">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                        <span>Fast Entry</span>
+                    </button>
+                    <button type="button" 
+                            @click="modalTab = 'advanced'"
+                            :class="modalTab === 'advanced' ? 'bg-white dark:bg-zinc-800 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'"
+                            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition duration-150">
+                        <i data-lucide="microscope" class="w-3.5 h-3.5"></i>
+                        <span>Advanced / Review</span>
+                    </button>
+                </div>
+
+                <!-- X Close Button -->
+                <button type="button" 
+                        onclick="document.getElementById('modal-container').innerHTML = ''" 
+                        class="text-zinc-400 hover:text-zinc-700 dark:hover:text-white p-2 rounded-xl hover:bg-zinc-200 dark:hover:bg-zinc-800 transition"
+                        title="Close modal">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Modal Form -->
+        <form {% if is_edit %}hx-post="{% url 'journal:trade_edit' trade.pk %}"{% else %}hx-post="{% url 'journal:trade_create' %}"{% endif %}
+              hx-target="#modal-container"
+              hx-swap="innerHTML"
+              enctype="multipart/form-data"
+              class="p-7 space-y-6 max-h-[82vh] overflow-y-auto">
+            
+            {% csrf_token %}
+
+            {% if form.errors %}
+            <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-sm space-y-1">
+                <div class="font-bold flex items-center gap-2">
+                    <i data-lucide="alert-circle" class="w-5 h-5"></i> Please correct the errors below:
+                </div>
+                <ul class="list-disc pl-5 space-y-0.5">
+                    {% for field, errors in form.errors.items %}
+                        {% for error in errors %}
+                            <li><strong>{{ field|title }}:</strong> {{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <!-- SECTION 1: Core Trade Execution (Always Visible) -->
+            <div>
+                <div class="flex items-center justify-between mb-3.5">
+                    <h4 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Core Trade Execution
+                    </h4>
+                </div>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                    
+                    <!-- Ticker -->
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Ticker Symbol *</label>
+                        {{ form.ticker }}
+                    </div>
+
+                    <!-- Status -->
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Trade Status *</label>
+                        {{ form.status }}
+                    </div>
+
+                    <!-- Quantity -->
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Quantity (Units / Shares) *</label>
+                        {{ form.quantity }}
+                    </div>
+
+                    <!-- Entry Price -->
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Entry Price ({{ settings.currency_symbol }}) *</label>
+                        {{ form.entry_price }}
+                    </div>
+
+                    <!-- Stop Loss -->
+                    <div>
+                        <label class="block text-xs font-semibold text-rose-600 dark:text-rose-400 mb-1">
+                            Stop Loss ({{ settings.currency_symbol }}) *
+                        </label>
+                        {{ form.stop_loss }}
+                    </div>
+
+                    <!-- Target Price -->
+                    <div>
+                        <label class="block text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-1">
+                            Target / TP ({{ settings.currency_symbol }}) *
+                        </label>
+                        {{ form.target_price }}
+                    </div>
+
+                    <!-- Exit Price (Always Visible & Prominent) -->
+                    <div class="bg-emerald-500/5 dark:bg-emerald-500/10 p-2.5 rounded-2xl border border-emerald-500/25 sm:col-span-2">
+                        <label class="block text-xs font-bold text-emerald-700 dark:text-emerald-300 mb-1 flex items-center justify-between">
+                            <span>Exit Price ({{ settings.currency_symbol }})</span>
+                            <span class="text-[11px] font-normal text-zinc-500 dark:text-zinc-400">(Required if closed)</span>
+                        </label>
+                        {{ form.exit_price }}
+                    </div>
+
+                    <!-- Commission / Fees -->
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Commission / Fees ({{ settings.currency_symbol }})</label>
+                        {{ form.commission }}
+                    </div>
+
+                    <!-- Entry Date -->
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Entry Date & Time</label>
+                        {{ form.entry_date }}
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- DYNAMIC LIVE AUTO-CALCULATION BAR -->
+            <div class="p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2.5 transition-colors duration-200">
+                <div class="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400 font-mono">
+                    <span class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-bold">
+                        <i data-lucide="cpu" class="w-4 h-4"></i> Live Risk & Return Preview
+                    </span>
+                    <span>Account Capital: {{ settings.currency_symbol }}{{ settings.initial_balance|floatformat:2 }}</span>
+                </div>
+                
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                    
+                    <!-- Dollar Risk -->
+                    <div class="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm">
+                        <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Planned Dollar Risk</div>
+                        <div class="text-base sm:text-lg font-extrabold font-mono text-rose-600 dark:text-rose-400 mt-0.5">
+                            {{ settings.currency_symbol }}<span x-text="calcRiskAmount">0.00</span>
+                        </div>
+                    </div>
+
+                    <!-- % of Balance Risked -->
+                    <div class="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm">
+                        <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">% Capital Risked</div>
+                        <div class="text-base sm:text-lg font-extrabold font-mono text-amber-600 dark:text-amber-400 mt-0.5">
+                            <span x-text="calcRiskPercent">0.0</span>%
+                        </div>
+                    </div>
+
+                    <!-- Planned R:R -->
+                    <div class="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm">
+                        <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Planned R:R</div>
+                        <div class="text-base sm:text-lg font-extrabold font-mono text-cyan-600 dark:text-cyan-400 mt-0.5">
+                            <span x-text="calcPlannedRR">0.00</span>R
+                        </div>
+                    </div>
+
+                    <!-- Realized / Est. P&L -->
+                    <div class="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm">
+                        <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400" x-text="status === 'CLOSED' ? 'Realized Net P&L' : 'Est. Target Profit'">Realized Net P&L</div>
+                        <div class="text-base sm:text-lg font-extrabold font-mono mt-0.5" 
+                             :class="parseFloat(calcPnL) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'">
+                            <span x-text="parseFloat(calcPnL) >= 0 ? '+' : ''"></span>{{ settings.currency_symbol }}<span x-text="calcPnL">0.00</span>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- SECTION 2: Psychological & Contextual Factors (Revealed in Advanced Tab or when expanded) -->
+            <div x-show="modalTab === 'advanced'" 
+                 x-transition:enter="transition ease-out duration-200"
+                 x-transition:enter-start="opacity-0 -translate-y-2"
+                 x-transition:enter-end="opacity-100 translate-y-0"
+                 class="pt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-4">
+                
+                <h4 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-cyan-500"></span> Context & Psychological Review
+                </h4>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    
+                    <!-- Setup -->
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Trading Setup / Pattern</label>
+                        {{ form.setup }}
+                    </div>
+
+                    <!-- Entry Trigger -->
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Entry Trigger</label>
+                        {{ form.entry_trigger }}
+                    </div>
+
+                    <!-- Exit Trigger -->
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Exit Trigger</label>
+                        {{ form.exit_trigger }}
+                    </div>
+
+                    <!-- Emotion -->
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Dominant Emotion</label>
+                        {{ form.emotion }}
+                    </div>
+
+                    <!-- Execution Rating -->
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Execution Quality Rating (1 - 5 Stars)</label>
+                        {{ form.execution_rating }}
+                        <div class="flex items-center gap-2 mt-1 text-2xl cursor-pointer select-none">
+                            <template x-for="star in [1, 2, 3, 4, 5]" :key="star">
+                                <span @click="setRating(star)" 
+                                      :class="star <= rating ? 'text-amber-400' : 'text-zinc-300 dark:text-zinc-700 hover:text-amber-300'"
+                                      class="transition-colors">
+                                    ★
+                                </span>
+                            </template>
+                            <span class="text-xs text-zinc-500 dark:text-zinc-400 ml-2 font-mono" x-text="rating + ' / 5 stars'"></span>
+                        </div>
+                    </div>
+
+                    <!-- Screenshot File Input -->
+                    <div class="sm:col-span-3">
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Trade Chart Screenshot</label>
+                        {{ form.screenshot }}
+                        {% if trade.screenshot %}
+                        <div class="mt-2 flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                            <span>Current screenshot:</span>
+                            <a href="{{ trade.screenshot.url }}" target="_blank" class="text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 font-semibold">
+                                <i data-lucide="image" class="w-4 h-4"></i> View uploaded chart
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="sm:col-span-3">
+                        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Trade Thesis & Post-Trade Reflection</label>
+                        {{ form.notes }}
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Quick switch link if in fast mode -->
+            <div x-show="modalTab === 'fast'" class="text-center pt-2">
+                <button type="button" 
+                        @click="modalTab = 'advanced'"
+                        class="text-xs text-zinc-500 hover:text-emerald-600 dark:text-zinc-400 dark:hover:text-emerald-400 font-medium inline-flex items-center gap-1.5 transition">
+                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                    <span>Add Setups, Triggers, Emotion & Screenshot (Optional)</span>
+                </button>
+            </div>
+
+            <!-- Datalists for Suggestions -->
+            <datalist id="setup-suggestions">
+                <option value="Bull Flag Breakout">
+                <option value="20 EMA Pullback">
+                <option value="Breakout Pullback Retest">
+                <option value="Liquidity Sweep & Reversal">
+                <option value="Cup and Handle">
+                <option value="Opening Range Breakout (ORB)">
+                <option value="Daily Key S/R Flip">
+                <option value="Trend Following Continuation">
+            </datalist>
+
+            <datalist id="entry-trigger-suggestions">
+                <option value="5m Candle Close above resistance">
+                <option value="Rejection Wick off 20 EMA">
+                <option value="VWAP Upward Cross with Volume">
+                <option value="Market Open Drive">
+                <option value="Limit Order at Key Support">
+                <option value="Bullish Engulfing Candle">
+            </datalist>
+
+            <datalist id="exit-trigger-suggestions">
+                <option value="Take Profit Target Hit">
+                <option value="Stop Loss Hit">
+                <option value="Trailing Stop Hit">
+                <option value="Manual Discretionary Exit">
+                <option value="End of Day (EOD) Close">
+                <option value="Order Cancelled (No Fill)">
+            </datalist>
+
+            <!-- Modal Footer / Actions -->
+            <div class="flex items-center justify-end gap-3.5 pt-5 border-t border-zinc-200 dark:border-zinc-800">
+                <!-- Explicit Cancel Button with direct container clearing -->
+                <button type="button" 
+                        onclick="document.getElementById('modal-container').innerHTML = ''" 
+                        class="px-5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-800/80 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition">
+                    Cancel
+                </button>
+                <button type="submit" 
+                        class="flex items-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-bold rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-lg shadow-emerald-500/25 active:scale-95 transition font-sans">
+                    <i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>
+                    <span>{% if is_edit %}Save Changes{% else %}Save Trade to Journal{% endif %}</span>
+                </button>
+            </div>
+
+        </form>
+
+    </div>
+</div>
+
+<script>
+    lucide.createIcons();
+
+    function tradeModal(config) {
+        return {
+            initialBalance: config.initialBalance || 10000,
+            entryPrice: config.entryPrice || 0,
+            stopLoss: config.stopLoss || 0,
+            targetPrice: config.targetPrice || 0,
+            quantity: config.quantity || 0,
+            exitPrice: config.exitPrice || 0,
+            commission: config.commission || 0,
+            rating: config.rating || 5,
+            status: config.status || 'CLOSED',
+            modalTab: config.modalTab || 'fast',
+
+            calcRiskAmount: '0.00',
+            calcRiskPercent: '0.0',
+            calcPlannedRR: '0.00',
+            calcPnL: '0.00',
+
+            initCalculator() {
+                const formEl = this.$el.querySelector('form');
+                if (!formEl) return;
+
+                const statusSelect = formEl.querySelector('#trade-status-select');
+                if (statusSelect) {
+                    this.status = statusSelect.value;
+                    statusSelect.addEventListener('change', (e) => {
+                        this.status = e.target.value;
+                        this.recompute();
+                    });
+                }
+
+                formEl.querySelectorAll('.calculation-input, input, select').forEach(input => {
+                    input.addEventListener('input', () => this.recomputeFromInputs(formEl));
+                    input.addEventListener('change', () => this.recomputeFromInputs(formEl));
+                });
+
+                this.recomputeFromInputs(formEl);
+            },
+
+            recomputeFromInputs(formEl) {
+                const getVal = (name) => {
+                    const el = formEl.querySelector(`[name="${name}"]`);
+                    return el ? parseFloat(el.value) || 0 : 0;
+                };
+
+                this.entryPrice = getVal('entry_price');
+                this.stopLoss = getVal('stop_loss');
+                this.targetPrice = getVal('target_price');
+                this.quantity = getVal('quantity');
+                this.exitPrice = getVal('exit_price');
+                this.commission = getVal('commission');
+
+                this.recompute();
+            },
+
+            recompute() {
+                let riskAmt = 0;
+                if (this.entryPrice > 0 && this.stopLoss > 0 && this.quantity > 0) {
+                    riskAmt = Math.max(0, (this.entryPrice - this.stopLoss) * this.quantity);
+                }
+                this.calcRiskAmount = riskAmt.toFixed(2);
+
+                let riskPct = 0;
+                if (this.initialBalance > 0 && riskAmt > 0) {
+                    riskPct = (riskAmt / this.initialBalance) * 100;
+                }
+                this.calcRiskPercent = riskPct.toFixed(1);
+
+                let plannedRR = 0;
+                const riskUnit = this.entryPrice - this.stopLoss;
+                const rewardUnit = this.targetPrice - this.entryPrice;
+                if (riskUnit > 0 && rewardUnit > 0) {
+                    plannedRR = rewardUnit / riskUnit;
+                }
+                this.calcPlannedRR = plannedRR.toFixed(2);
+
+                let pnl = 0;
+                if (this.status === 'CLOSED' && this.exitPrice > 0 && this.quantity > 0) {
+                    pnl = ((this.exitPrice - this.entryPrice) * this.quantity) - (this.commission || 0);
+                } else if (this.status === 'OPEN' && this.targetPrice > 0 && this.quantity > 0) {
+                    pnl = ((this.targetPrice - this.entryPrice) * this.quantity) - (this.commission || 0);
+                }
+                this.calcPnL = pnl.toFixed(2);
+            },
+
+            setRating(star) {
+                this.rating = star;
+                const ratingInput = document.getElementById('execution-rating-input');
+                if (ratingInput) ratingInput.value = star;
+            }
+        };
+    }
+</script>

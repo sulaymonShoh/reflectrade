@@ -1,0 +1,146 @@
+{% load humanize %}
+<header class="sticky top-0 z-40 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800/80 transition-colors duration-200">
+    <div class="w-full max-w-[92vw] mx-auto px-2 sm:px-4">
+        <div class="flex items-center justify-between h-20 gap-4">
+            
+            <!-- Left: Brand Logo & Title -->
+            <div class="flex items-center gap-4 min-w-max">
+                <a href="{% url 'journal:index' %}" class="flex items-center gap-3 group">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-500/25 group-hover:scale-105 transition duration-200">
+                        <i data-lucide="trending-up" class="w-6 h-6 text-zinc-950 stroke-[2.5]"></i>
+                    </div>
+                    <div>
+                        <span class="text-xl font-extrabold tracking-tight text-zinc-900 dark:text-white flex items-center gap-2 font-sans">
+                            REFLECTRADE
+                            <span class="text-xs uppercase font-mono px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold tracking-normal">Trader</span>
+                        </span>
+                    </div>
+                </a>
+
+                <!-- View Mode Toggle: Normal (Fast) vs Advanced -->
+                <div class="hidden xl:flex items-center p-1 bg-zinc-200/80 dark:bg-zinc-900 rounded-xl border border-zinc-300 dark:border-zinc-800 text-xs font-semibold">
+                    <button @click="setViewMode('normal')"
+                            :class="viewMode === 'normal' ? 'bg-white dark:bg-zinc-800 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'"
+                            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition duration-150"
+                            title="Normal View: Focus on core trade parameters during market hours">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                        <span>Normal (Fast)</span>
+                    </button>
+                    <button @click="setViewMode('advanced')"
+                            :class="viewMode === 'advanced' ? 'bg-white dark:bg-zinc-800 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'"
+                            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition duration-150"
+                            title="Advanced View: Includes psychology, triggers, emotions, ratings & screenshots">
+                        <i data-lucide="microscope" class="w-3.5 h-3.5"></i>
+                        <span>Advanced</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Center: Quick Live KPI Badges -->
+            <div id="navbar-quick-stats" class="hidden md:flex items-center gap-3">
+                <!-- Balance Badge -->
+                <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 text-xs sm:text-sm">
+                    <span class="text-zinc-500 dark:text-zinc-400 font-medium">Balance:</span>
+                    <span class="font-mono font-bold text-zinc-900 dark:text-white tracking-wide">
+                        {{ settings.currency_symbol }}{{ stats.current_balance|floatformat:2|intcomma }}
+                    </span>
+                </div>
+
+                <!-- Net PnL Badge -->
+                <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900/90 border {% if stats.is_net_positive %}border-emerald-500/30 text-emerald-600 dark:text-emerald-400{% else %}border-rose-500/30 text-rose-600 dark:text-rose-400{% endif %} text-xs sm:text-sm font-mono font-bold">
+                    <span class="text-zinc-500 dark:text-zinc-400 font-sans font-medium">P&L:</span>
+                    <span>
+                        {% if stats.is_net_positive %}+{% endif %}{{ settings.currency_symbol }}{{ stats.total_pnl|floatformat:2|intcomma }}
+                    </span>
+                    <span class="text-xs px-1.5 py-0.5 rounded-md {% if stats.is_net_positive %}bg-emerald-500/10 text-emerald-600 dark:text-emerald-400{% else %}bg-rose-500/10 text-rose-600 dark:text-rose-400{% endif %}">
+                        {% if stats.is_net_positive %}+{% endif %}{{ stats.total_pnl_percent|floatformat:1 }}%
+                    </span>
+                </div>
+
+                <!-- Win Rate Badge -->
+                <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 text-xs sm:text-sm">
+                    <span class="text-zinc-500 dark:text-zinc-400 font-medium">Win Rate:</span>
+                    <span class="font-mono font-bold text-zinc-900 dark:text-zinc-100">
+                        {{ stats.win_rate }}%
+                    </span>
+                    <span class="text-zinc-400 dark:text-zinc-500 text-xs">({{ stats.wins_count }}W / {{ stats.losses_count }}L)</span>
+                </div>
+            </div>
+
+            <!-- Right: Action Controls & User Account -->
+            <div class="flex items-center gap-2.5">
+                
+                <!-- Toggle Collapsible Stats Button -->
+                <button @click="statsOpen = !statsOpen"
+                        class="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white border border-zinc-300 dark:border-zinc-800 transition shadow-sm"
+                        :title="statsOpen ? 'Collapse Stats & Chart' : 'Expand Stats & Chart'">
+                    <i data-lucide="bar-chart-2" class="w-4 h-4 text-emerald-500"></i>
+                    <span class="hidden lg:inline" x-text="statsOpen ? 'Hide Stats' : 'Show Stats'"></span>
+                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200" :class="{ 'rotate-180': statsOpen }"></i>
+                </button>
+
+                <!-- Light / Dark Theme Toggle Button -->
+                <button @click="setTheme(theme === 'dark' ? 'light' : 'dark')"
+                        class="p-2 text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 rounded-xl border border-zinc-300 dark:border-zinc-800 transition"
+                        title="Toggle Light / Dark Mode">
+                    <i x-show="theme === 'dark'" data-lucide="sun" class="w-4 h-4 text-amber-400"></i>
+                    <i x-show="theme === 'light'" data-lucide="moon" class="w-4 h-4 text-zinc-700" x-cloak></i>
+                </button>
+
+                <!-- Settings Button (Capital, Email, Password) -->
+                <button hx-get="{% url 'journal:account_settings' %}"
+                        hx-target="#modal-container"
+                        hx-swap="innerHTML"
+                        class="p-2 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 rounded-xl border border-zinc-300 dark:border-zinc-800 transition"
+                        title="Account Capital, Email & Password Settings">
+                    <i data-lucide="sliders" class="w-4 h-4"></i>
+                </button>
+
+                <!-- Admin Portal Button (For Superuser / Admin) -->
+                {% if request.user.is_superuser %}
+                <a href="{% url 'admin:index' %}" 
+                   target="_blank"
+                   class="p-2 text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 rounded-xl border border-amber-500/30 transition"
+                   title="Django Admin: Manage Users & System">
+                    <i data-lucide="shield" class="w-4 h-4"></i>
+                </a>
+                {% endif %}
+
+                <!-- Log Trade Primary CTA -->
+                <button hx-get="{% url 'journal:trade_create' %}"
+                        hx-target="#modal-container"
+                        hx-swap="innerHTML"
+                        class="flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-md shadow-emerald-500/20 active:scale-95 transition font-sans">
+                    <i data-lucide="plus-circle" class="w-4 h-4 stroke-[2.5]"></i>
+                    <span>Log Trade</span>
+                </button>
+
+                <!-- User Profile & Logout Dropdown / Button -->
+                <div class="flex items-center gap-1.5 pl-2 border-l border-zinc-200 dark:border-zinc-800">
+                    <div class="hidden sm:flex flex-col text-right">
+                        <span class="text-xs font-bold text-zinc-900 dark:text-white leading-none font-mono">
+                            {{ request.user.username }}
+                        </span>
+                        {% if request.user.is_superuser %}
+                        <span class="text-[10px] text-amber-500 font-bold uppercase tracking-wider">Admin</span>
+                        {% else %}
+                        <span class="text-[10px] text-zinc-400 font-medium">Trader</span>
+                        {% endif %}
+                    </div>
+
+                    <!-- Logout Form Action -->
+                    <form method="post" action="{% url 'logout' %}" class="inline">
+                        {% csrf_token %}
+                        <button type="submit" 
+                                class="p-2 text-zinc-500 hover:text-rose-600 dark:text-zinc-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition"
+                                title="Sign Out ({{ request.user.username }})">
+                            <i data-lucide="log-out" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+</header>

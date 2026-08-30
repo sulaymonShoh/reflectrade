@@ -1,0 +1,235 @@
+{% load humanize %}
+<div class="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800/80 bg-white/90 dark:bg-zinc-900/60 shadow-xl backdrop-blur-sm transition-colors duration-200">
+    <table class="w-full text-left text-sm border-collapse">
+        <!-- Table Header -->
+        <thead>
+            <tr class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/90 text-zinc-600 dark:text-zinc-400 font-semibold tracking-wider uppercase text-xs">
+                <th class="py-4 px-4">Ticker</th>
+                <th class="py-4 px-3">Date</th>
+                <th class="py-4 px-3">Status</th>
+                <th class="py-4 px-3 text-right">Entry / Exit Prices</th>
+                <th class="py-4 px-3 text-right">Qty / Size</th>
+                <th class="py-4 px-3 text-right">Risk ($ / %)</th>
+                <th class="py-4 px-3 text-right">R:R Ratio</th>
+                <th class="py-4 px-4 text-right">Net P&L ($ / %)</th>
+                
+                <!-- Advanced-Only Columns -->
+                <th class="py-4 px-3" x-show="viewMode === 'advanced'" x-cloak>Setup & Triggers</th>
+                <th class="py-4 px-3" x-show="viewMode === 'advanced'" x-cloak>Mindset & Rating</th>
+                <th class="py-4 px-3 text-center" x-show="viewMode === 'advanced'" x-cloak>Chart</th>
+                
+                <th class="py-4 px-4 text-right">Actions</th>
+            </tr>
+        </thead>
+        
+        <!-- Table Body -->
+        <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800/60 text-zinc-800 dark:text-zinc-300 font-sans">
+            {% for trade in trades %}
+            <tr class="hover:bg-zinc-100/80 dark:hover:bg-zinc-850/70 transition-colors group">
+                
+                <!-- 1. Ticker Symbol -->
+                <td class="py-4 px-4 whitespace-nowrap">
+                    <div class="font-mono font-black text-lg text-zinc-900 dark:text-white tracking-wider">
+                        {{ trade.ticker }}
+                    </div>
+                </td>
+
+                <!-- 2. Date -->
+                <td class="py-4 px-3 whitespace-nowrap text-zinc-600 dark:text-zinc-400 font-mono text-xs sm:text-sm">
+                    <div class="font-medium text-zinc-900 dark:text-zinc-200">{{ trade.entry_date|date:"M d, Y" }}</div>
+                    <div class="text-xs text-zinc-400 dark:text-zinc-500">{{ trade.entry_date|date:"H:i" }}</div>
+                </td>
+
+                <!-- 3. Status -->
+                <td class="py-4 px-3 whitespace-nowrap">
+                    {% if trade.status == 'CLOSED' %}
+                        {% if trade.is_winner %}
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold font-mono bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span> WIN
+                            </span>
+                        {% elif trade.is_loser %}
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold font-mono bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                                <span class="w-2 h-2 rounded-full bg-rose-500"></span> LOSS
+                            </span>
+                        {% else %}
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold font-mono bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">
+                                <span class="w-2 h-2 rounded-full bg-zinc-500"></span> BE
+                            </span>
+                        {% endif %}
+                    {% elif trade.status == 'OPEN' %}
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold font-mono bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 animate-pulse">
+                            <span class="w-2 h-2 rounded-full bg-cyan-500"></span> ACTIVE
+                        </span>
+                    {% else %}
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold font-mono bg-zinc-200 dark:bg-zinc-800/80 text-zinc-600 dark:text-zinc-400 border border-zinc-300 dark:border-zinc-700/60" title="Planned setup but cancelled / missed">
+                            <i data-lucide="ban" class="w-3.5 h-3.5 text-zinc-500"></i> MISSED
+                        </span>
+                    {% endif %}
+                </td>
+
+                <!-- 4. Price Levels: Entry, Exit, SL, TP -->
+                <td class="py-4 px-3 text-right font-mono text-xs sm:text-sm whitespace-nowrap">
+                    <div class="text-zinc-800 dark:text-zinc-200">
+                        Entry: <strong class="text-zinc-900 dark:text-white text-sm sm:text-base">{{ settings.currency_symbol }}{{ trade.entry_price|floatformat:2 }}</strong>
+                    </div>
+                    
+                    <!-- Exit Price Prominently Displayed -->
+                    <div class="mt-0.5 font-bold {% if trade.exit_price %}text-emerald-600 dark:text-emerald-400{% else %}text-zinc-400 dark:text-zinc-600{% endif %}">
+                        Exit: <span class="text-sm">{% if trade.exit_price %}{{ settings.currency_symbol }}{{ trade.exit_price|floatformat:2 }}{% else %}—{% endif %}</span>
+                    </div>
+
+                    <div class="text-xs flex items-center justify-end gap-1.5 mt-0.5 text-zinc-500 dark:text-zinc-400">
+                        <span class="text-rose-600 dark:text-rose-400 font-semibold" title="Stop Loss">SL: {{ trade.stop_loss|floatformat:2 }}</span>
+                        <span>•</span>
+                        <span class="text-emerald-600 dark:text-emerald-400 font-semibold" title="Target Price">TP: {{ trade.target_price|floatformat:2 }}</span>
+                    </div>
+                </td>
+
+                <!-- 5. Qty / Volume -->
+                <td class="py-4 px-3 text-right font-mono text-xs sm:text-sm whitespace-nowrap">
+                    <div class="text-zinc-900 dark:text-zinc-100 font-bold text-sm sm:text-base">{{ trade.quantity|floatformat:1 }}</div>
+                    <div class="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+                        {{ settings.currency_symbol }}{{ trade.position_size_value|floatformat:0|intcomma }} vol
+                    </div>
+                </td>
+
+                <!-- 6. Risk ($ / %) -->
+                <td class="py-4 px-3 text-right font-mono text-xs sm:text-sm whitespace-nowrap">
+                    <div class="text-zinc-800 dark:text-zinc-200 font-bold text-sm">
+                        {{ settings.currency_symbol }}{{ trade.risk_amount|floatformat:2 }}
+                    </div>
+                    <div class="mt-0.5">
+                        <span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25" title="Percentage of account capital risked">
+                            {{ trade.risk_percent|floatformat:1 }}% risk
+                        </span>
+                    </div>
+                </td>
+
+                <!-- 7. R:R Ratio (Separate Column) -->
+                <td class="py-4 px-3 text-right font-mono text-xs sm:text-sm whitespace-nowrap">
+                    {% if trade.planned_rr > 0 %}
+                    <div class="text-cyan-600 dark:text-cyan-400 font-semibold" title="Planned R:R">
+                        Plan: {{ trade.planned_rr|floatformat:2 }}R
+                    </div>
+                    {% endif %}
+
+                    {% if trade.is_closed and trade.risk_amount > 0 %}
+                    <div class="mt-0.5 {% if trade.realized_rr > 0 %}text-emerald-600 dark:text-emerald-400 font-extrabold{% else %}text-rose-600 dark:text-rose-400 font-bold{% endif %}" title="Realized R:R">
+                        Real: {% if trade.realized_rr > 0 %}+{% endif %}{{ trade.realized_rr|floatformat:2 }}R
+                    </div>
+                    {% elif trade.status == 'OPEN' %}
+                    <div class="text-xs text-zinc-400 italic">Open</div>
+                    {% else %}
+                    <div class="text-xs text-zinc-400 dark:text-zinc-600">—</div>
+                    {% endif %}
+                </td>
+
+                <!-- 8. Net P&L ($ / %) -->
+                <td class="py-4 px-4 text-right font-mono whitespace-nowrap">
+                    {% if trade.status == 'CLOSED' %}
+                        <div class="text-base sm:text-lg font-extrabold {% if trade.is_winner %}text-emerald-600 dark:text-emerald-400{% elif trade.is_loser %}text-rose-600 dark:text-rose-400{% else %}text-zinc-700 dark:text-zinc-300{% endif %}">
+                            {% if trade.pnl > 0 %}+{% endif %}{{ settings.currency_symbol }}{{ trade.pnl|floatformat:2|intcomma }}
+                        </div>
+                        <div class="text-xs font-bold flex items-center justify-end gap-1.5 mt-0.5 {% if trade.is_winner %}text-emerald-600 dark:text-emerald-400{% elif trade.is_loser %}text-rose-600 dark:text-rose-400{% else %}text-zinc-600 dark:text-zinc-400{% endif %}">
+                            <span>{% if trade.pnl > 0 %}+{% endif %}{{ trade.pnl_percent|floatformat:2 }}%</span>
+                        </div>
+                    {% elif trade.status == 'OPEN' %}
+                        <div class="text-sm font-semibold text-cyan-600 dark:text-cyan-400 italic">Running...</div>
+                        <div class="text-xs text-zinc-500">Unrealized</div>
+                    {% else %}
+                        <div class="text-sm text-zinc-400 dark:text-zinc-500 font-medium">—</div>
+                        <div class="text-xs text-zinc-400 dark:text-zinc-600">No Fill</div>
+                    {% endif %}
+                </td>
+
+                <!-- 9. Setup & Triggers (Advanced Mode) -->
+                <td class="py-4 px-3 max-w-[220px]" x-show="viewMode === 'advanced'" x-cloak>
+                    {% if trade.setup %}
+                    <div class="inline-block px-2.5 py-1 rounded-md text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-700/80 truncate max-w-full" title="{{ trade.setup }}">
+                        {{ trade.setup }}
+                    </div>
+                    {% else %}
+                    <span class="text-zinc-400 dark:text-zinc-600 text-xs">—</span>
+                    {% endif %}
+
+                    {% if trade.entry_trigger or trade.exit_trigger %}
+                    <div class="text-xs text-zinc-600 dark:text-zinc-400 mt-1.5 truncate space-y-0.5">
+                        {% if trade.entry_trigger %}
+                        <div class="truncate" title="Entry: {{ trade.entry_trigger }}">
+                            <span class="text-emerald-600 dark:text-emerald-400 font-mono font-bold">In:</span> {{ trade.entry_trigger }}
+                        </div>
+                        {% endif %}
+                        {% if trade.exit_trigger %}
+                        <div class="truncate" title="Exit: {{ trade.exit_trigger }}">
+                            <span class="text-rose-600 dark:text-rose-400 font-mono font-bold">Out:</span> {{ trade.exit_trigger }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </td>
+
+                <!-- 10. Psychology & Rating (Advanced Mode) -->
+                <td class="py-4 px-3 whitespace-nowrap" x-show="viewMode === 'advanced'" x-cloak>
+                    {% if trade.emotion %}
+                    <div class="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                        {{ trade.get_emotion_display }}
+                    </div>
+                    {% else %}
+                    <div class="text-zinc-400 dark:text-zinc-600 text-xs">—</div>
+                    {% endif %}
+
+                    {% if trade.execution_rating %}
+                    <div class="text-xs text-amber-500 dark:text-amber-400 mt-1 tracking-tighter text-sm" title="Execution Rating: {{ trade.execution_rating }} / 5">
+                        {% for i in "12345" %}
+                            {% if forloop.counter <= trade.execution_rating %}★{% else %}<span class="text-zinc-300 dark:text-zinc-700">★</span>{% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </td>
+
+                <!-- 11. Screenshot Lightbox Trigger (Advanced Mode) -->
+                <td class="py-4 px-3 text-center whitespace-nowrap" x-show="viewMode === 'advanced'" x-cloak>
+                    {% if trade.screenshot %}
+                    <button hx-get="{% url 'journal:trade_detail' trade.pk %}"
+                            hx-target="#modal-container"
+                            hx-swap="innerHTML"
+                            class="inline-block relative group/img rounded-xl overflow-hidden border border-zinc-300 dark:border-zinc-700/80 hover:border-emerald-500 transition shadow-sm"
+                            title="View Chart Screenshot">
+                        <img src="{{ trade.screenshot.url }}" alt="{{ trade.ticker }} chart" class="w-12 h-8 object-cover rounded-lg">
+                        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 flex items-center justify-center transition">
+                            <i data-lucide="zoom-in" class="w-4 h-4 text-white"></i>
+                        </div>
+                    </button>
+                    {% else %}
+                    <span class="text-zinc-400 dark:text-zinc-700 text-xs">—</span>
+                    {% endif %}
+                </td>
+
+                <!-- 12. View Details -->
+                <td class="py-4 px-4 text-right whitespace-nowrap">
+                    <div class="flex items-center justify-end">
+                        <button hx-get="{% url 'journal:trade_detail' trade.pk %}"
+                                hx-target="#modal-container"
+                                hx-swap="innerHTML"
+                                class="p-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition"
+                                title="View Trade Details & Notes">
+                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </td>
+
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="12" class="py-14 px-4 text-center text-zinc-500 dark:text-zinc-400">
+                    <div class="flex flex-col items-center justify-center gap-3">
+                        <i data-lucide="inbox" class="w-10 h-10 text-zinc-400 dark:text-zinc-600"></i>
+                        <p class="text-base font-semibold text-zinc-700 dark:text-zinc-300">No trades found matching your filters.</p>
+                        <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-500">Log a new trade or adjust your search filter above.</p>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

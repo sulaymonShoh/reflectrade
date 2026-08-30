@@ -2,6 +2,8 @@
 
 A modern, responsive, and minimalist trading journal web application built with **Django**, **HTMX**, **Alpine.js**, **Tailwind CSS**, and **Chart.js**.
 
+Live at: **reflectrade.pythonanywhere.com**
+
 ---
 
 ## Key Features
